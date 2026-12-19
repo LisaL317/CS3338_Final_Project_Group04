@@ -38,3 +38,6 @@ Spacezilla turns complex command-line space networking into a simple desktop app
 5. Choose a file in the file explorer and click **Send**.
 6. Watch the transfer queue (`Queued`, `Running`, `Completed`, `Failed`) and the status log. Use **Pause**, **Resume**, or **Cancel** as needed.
 7. Close the window to shut down and remove the node container.
+
+## Jira
+https://calstatela-team-lmejv5q7.atlassian.net/jira/software/projects/SPAC/boards/67?filter=&groupBy=none
