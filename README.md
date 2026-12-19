@@ -41,3 +41,6 @@ Spacezilla turns complex command-line space networking into a simple desktop app
 
 ## Jira
 https://calstatela-team-lmejv5q7.atlassian.net/jira/software/projects/SPAC/boards/67?filter=&groupBy=none
+
+## Presentation
+https://www.youtube.com/watch?v=nHtd3uF0AQk
