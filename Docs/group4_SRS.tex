@@ -1,0 +1,192 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{tabularx,booktabs,enumitem,tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{6pt}
+
+% ===== EDIT THESE =====
+\newcommand{\groupnumber}{4}
+\newcommand{\teamname}{Spacezilla}
+\newcommand{\docdate}{\today}
+% Dates for each snapshot version (edit)
+\newcommand{\snapA}{MM/DD/YYYY}
+\newcommand{\snapB}{MM/DD/YYYY}
+\newcommand{\snapC}{MM/DD/YYYY}
+\newcommand{\snapD}{MM/DD/YYYY}
+% ======================
+
+\newcommand{\coverpage}[1]{%
+\begin{titlepage}\centering\vspace*{2cm}
+{\Huge\bfseries #1\par}\vspace{0.6cm}
+{\Large Spacezilla (CFDP over DTN)\par}\vspace{0.4cm}
+{\large Version 4.0\par}\vspace{1.5cm}
+{\large Team \teamname{} (Group \groupnumber)\par}\vspace{0.5cm}
+Melanie Guzman, Brittany Irazoque, Jiarui Liu, Kenny Luu\par\vspace{1.5cm}
+California State University, Los Angeles\\
+In collaboration with NASA Jet Propulsion Laboratory (JPL)\par\vfill
+{\large \docdate\par}
+\end{titlepage}}
+\begin{document}
+\coverpage{Software Requirements Specification}
+\tableofcontents
+\newpage
+
+\section*{Version Description}
+\addcontentsline{toc}{section}{Version Description}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule \textbf{Version} & \textbf{Description of What Was Added} & \textbf{Date Added}\\ \midrule
+1.0 (Snapshot 1) & Initial release. Added Introduction, project plan (objective, dependencies, scope, task delegation), External Interface Requirements, Legal and Ethical Considerations, and Glossary. & \snapA\\
+2.0 (Snapshot 2) & Added GUI requirements: user interface description, functional requirements for configuration, contacts, and file selection, and accessibility goals. & \snapB\\
+3.0 (Snapshot 3) & Added backend and software interface requirements: Docker, the \texttt{ion\_server.py} API, PyION, and ION. Updated platform and reliability requirements. & \snapC\\
+4.0 (Snapshot 4) & Added testbed hardware details, milestone summary, and future work. Final review of all requirements. & \snapD\\
+\bottomrule
+\end{tabularx}
+
+\section{Introduction}
+\subsection{Purpose of the Document}
+This document specifies what Spacezilla must do. It is the basis for design, development, and testing.
+
+\subsection{Intended Audience}
+This document is for the development team, course instructors, the project advisor, JPL liaisons, and testers. Testers may find the interface and requirement sections most useful.
+
+\subsection{Overview of the Software}
+Spacezilla is an FTP-style graphical application for transferring files with CFDP over a Delay/Disruption Tolerant Network. It replaces command-line ION tools with visual controls for browsing files, managing contacts, and tracking transfers. Its main users are mission operators, ground system engineers, and developers or test engineers at JPL.
+
+\section{Project Plan}
+\subsection{Objective}
+Build a graphical application that configures a node, starts ION in a Docker container, and sends files between nodes using CFDP.
+
+\subsection{Framework and Base Dependencies}
+Python 3, PySide6 and Qt Designer, Docker, Ubuntu 24.04 (container), ION, PyION, Flask, the Python requests library, and GitHub with GitHub Actions. ClickUp is used for task tracking.
+
+\subsection{Snapshot Milestones}
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule \textbf{Snapshot} & \textbf{Goal} & \textbf{Outcome}\\ \midrule
+1 & Initial setup and planning; basic file transfer on Ubuntu using ION & Environment configured; basic CFDP transfers verified\\
+2 & GUI built with PySide6 and an adjustable architecture & General layout and view created\\
+3 & Backend: Docker container, \texttt{rc\_generator}, Controller & GUI connected to the backend and able to make transfers\\
+4 & Testing on four Raspberry Pi nodes in several scenarios & CFDP transfer results confirmed valid\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Initial Task Delegation (Snapshot 1)}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule \textbf{Weeks} & \textbf{Task} & \textbf{Owner(s)}\\ \midrule
+1--2 & Finalize requirements and design; set up repository and CI & Melanie Guzman\\
+1--2 & Create the Docker image with ION and PyION & Brittany Irazoque\\
+3--4 & Build the Node Picker and Main Window layout & Jiarui Liu\\
+3--4 & Write \texttt{rc\_generator} and \texttt{docker\_backend} & Kenny Luu\\
+5--6 & Build \texttt{ion\_server.py} and PyionAdapter & Brittany Irazoque\\
+5--6 & Build the contact list and local storage & Melanie Guzman\\
+7--8 & Connect the GUI, Controller, and transfer queue & Kenny Luu\\
+7--8 & Test a transfer between two nodes; update documents & Jiarui Liu\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Future Work}
+Research and develop solutions for failed transfers and other transfer improvements. The \texttt{ionlog\_parser} module is not working and should be completed or removed.
+
+\section{External Interface Requirements}
+\subsection{User Interface}
+Users interact with Spacezilla only through its desktop GUI.
+\begin{itemize}
+\item \textbf{Node Picker:} collects the node number, Entity ID, BP endpoint, and peer address.
+\item \textbf{Main Window:} provides a file explorer, contact list, transfer queue, status log, and settings.
+\item Error messages shall state the problem in plain language and suggest a corrective action.
+\item The GUI shall offer light and dark themes and keyboard shortcuts for common actions.
+\item The GUI should use high contrast, labeled controls, and resizable windows for accessibility.
+\end{itemize}
+
+\subsection{Software Interfaces}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule \textbf{Interface} & \textbf{How Spacezilla Communicates With It}\\ \midrule
+Docker & Builds, starts, and removes the container that runs the ION node.\\
+\texttt{ion\_server.py} API & The host application sends HTTP requests to a Flask server in the container and receives JSON responses.\\
+PyION & The Flask server calls PyION to open endpoints and start CFDP transfers.\\
+ION (BP and CFDP) & Provides bundle transport, store-and-forward routing, and file delivery between nodes.\\
+Host file system & Reads source files and stores settings, contacts, and logs.\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Hardware and Communication Interfaces}
+Spacezilla runs on a desktop or laptop and does not control hardware directly. Nodes communicate over an IPv4 network. The test bed has four Raspberry Pi 5 boards, a NetGear GS308 switch, and a GL.iNet Slate 7 router.
+
+\section{System Requirements}
+\subsection{Functional Requirements}
+\begin{enumerate}[label=FR-\arabic*,leftmargin=*]
+\item The system shall let the user configure the local node and validate the input.
+\item The system shall generate the ION configuration and start the node without a manual ION installation.
+\item The system shall let the user add, edit, delete, and search contacts, and keep them between sessions.
+\item The system shall let the user browse local files and send a file to a selected contact.
+\item The system shall queue files and show each as Queued, Running, Completed, or Failed.
+\item The system shall let the user pause, resume, and cancel a transfer.
+\item The system shall notify the user of completed and failed transfers.
+\item The system shall log events and errors with timestamps.
+\end{enumerate}
+
+\subsection{Non-Functional Requirements}
+\begin{enumerate}[label=NFR-\arabic*,leftmargin=*]
+\item The GUI shall stay responsive during transfers by running them in the background.
+\item The system shall run on Linux, macOS, and Windows hosts that support Docker.
+\item The system shall tolerate delayed or interrupted links without assuming constant connectivity.
+\item The system shall recover gracefully from missing or corrupted configuration files.
+\end{enumerate}
+
+\section{Legal and Ethical Considerations}
+\subsection{Data Storage and Privacy}
+Spacezilla stores settings, contacts (including IP addresses), and logs on the user's own machine. The application is not designed to collect analytics or send this data to the development team. Transferred files go to the destination the user chooses, and Spacezilla does not inspect or filter their content.
+
+CFDP does not provide security by itself. Protection of data in transit depends on the underlying network, such as Bundle Protocol security features when configured. Spacezilla's local HTTP connection to its container is not encrypted, so the container port should not be exposed to other machines.
+
+\subsection{User Consent and Data Protection}
+Users should know that logs may record file names, destinations, and network addresses. Spacezilla should ask for confirmation before actions that stop active transfers. The initial release is for a small group of internal testers and has no login or access control. Wider use would require authentication, role-based access, and audit logging.
+
+\subsection{Legal Considerations}
+\begin{itemize}
+\item The software is provided ``as is'' without warranty. Users are responsible for deciding whether it suits their purpose and for following applicable laws.
+\item Third-party licenses, including those for PySide6, ION, and PyION, should be reviewed and listed in a NOTICE file.
+\item Operational use within NASA systems is the responsibility of NASA JPL. Applicable standards may include NPR 7150.2D and NPR 2810.1, to be confirmed with JPL sponsors.
+\end{itemize}
+
+\subsection{Ethical Considerations}
+Open source code could be misused, for example to flood a network or access systems without permission. The team reduces risk through required code review, protected branches, and dependency scanning. The system should also keep a user from overloading limited bandwidth.
+\section{Glossary}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule \textbf{Term} & \textbf{Meaning}\\ \midrule
+API & Application Programming Interface\\
+BP & Bundle Protocol, the DTN protocol that carries data as bundles\\
+Bundle & The unit of data sent by the Bundle Protocol\\
+BPSec / BSP & Bundle Protocol Security / its predecessor, Bundle Security Protocol\\
+CCSDS & Consultative Committee for Space Data Systems\\
+CFDP & CCSDS File Delivery Protocol\\
+DB & Database\\
+DTN & Delay/Disruption Tolerant Networking\\
+FTP & File Transfer Protocol\\
+GUI / UI & Graphical User Interface / User Interface\\
+HTTP & Hypertext Transfer Protocol\\
+ION & Interplanetary Overlay Network, JPL's DTN implementation\\
+IP & Internet Protocol\\
+IPC & Inter-Process Communication\\
+JPL & Jet Propulsion Laboratory\\
+JSON & JavaScript Object Notation\\
+PyION & Python bindings for ION\\
+REST & Representational State Transfer\\
+SDD / SRS & Software Design Document / Software Requirements Specification\\
+\bottomrule
+\end{tabularx}
+\section*{References}
+\addcontentsline{toc}{section}{References}
+\begin{itemize}
+\item CSULA, \emph{CFDP Primer}. \url{https://docs.google.com/document/d/1-qQO7-bckqFJY9f6TjFUvzCOPbOpdX1l-IzOMxJQMTo/edit}
+\item ION Open Source Documentation. \url{https://ion-dtn.readthedocs.io/en/ion-open-source-4.1.4-a.2/}
+\item NASA, Delay/Disruption Tolerant Networking. \url{https://www.nasa.gov/communicating-with-missions/delay-disruption-tolerant-networking/}
+\item ION-DTN source code. \url{https://github.com/nasa-jpl/ION-DTN}
+\item PyION source code. \url{https://github.com/nasa-jpl/pyion}
+\end{itemize}
+\end{document}

@@ -1,0 +1,44 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+
+\title{\textbf{SpaceZilla Design Spec}}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{System Overview}
+SpaceZilla is a simple GUI to operate CFDP file transfers across Delay/Disruption Tolerant Networks (DTN).
+
+\section*{Parts, Pages, and Tools}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Frontend:} GUI built with PySide6, providing a visual window to select and send files.
+    \item \textbf{Backend:} Built with a Python controller where rc\_generator automatically sets up ionstart.rc configuration files, and PyION connects to NASA ION.
+    \item \textbf{Network and Testing:} 4-node Raspberry Pi cluster for hardware testing, virtual testing on Docker, and NASA ION-DTN for space routing.
+\end{itemize}
+
+\section*{Docker Container Dependencies}
+\begin{itemize}[leftmargin=1.5em]
+    \item Ubuntu
+    \item C Compilers (gcc, make)
+    \item Display Libraries (libgl1, libxcb)
+    \item Python Tools (PySide6, pyion)
+\end{itemize}
+
+\section*{Docker Compose}
+Includes a docker-compose.yml file running three containers on a shared network:
+\begin{itemize}[leftmargin=1.5em]
+    \item spacezilla-source (runs the GUI and sends files)
+    \item spacezilla-relay (satellite relay node)
+    \item spacezilla-dest (receives files)
+\end{itemize}
+
+\section*{README}
+Setup and installation steps are included in the README.md file. Once the application is running, users open the SpaceZilla desktop window, select a file and destination node, and begin the CFDP file transfer.
+
+\end{document}

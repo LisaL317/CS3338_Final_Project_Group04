@@ -1,0 +1,199 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{tabularx,booktabs,enumitem,tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parskip}{6pt}
+
+% ===== EDIT THESE =====
+\newcommand{\groupnumber}{4}
+\newcommand{\teamname}{Spacezilla}
+\newcommand{\docdate}{\today}
+% Dates for each snapshot version (edit)
+\newcommand{\snapA}{MM/DD/YYYY}
+\newcommand{\snapB}{MM/DD/YYYY}
+\newcommand{\snapC}{MM/DD/YYYY}
+\newcommand{\snapD}{MM/DD/YYYY}
+% ======================
+
+\newcommand{\coverpage}[1]{%
+\begin{titlepage}\centering\vspace*{2cm}
+{\Huge\bfseries #1\par}\vspace{0.6cm}
+{\Large Spacezilla (CFDP over DTN)\par}\vspace{0.4cm}
+{\large Version 4.0\par}\vspace{1.5cm}
+{\large Team \teamname{} (Group \groupnumber)\par}\vspace{0.5cm}
+Melanie Guzman, Brittany Irazoque, Jiarui Liu, Kenny Luu\par\vspace{1.5cm}
+California State University, Los Angeles\\
+In collaboration with NASA Jet Propulsion Laboratory (JPL)\par\vfill
+{\large \docdate\par}
+\end{titlepage}}
+\begin{document}
+\coverpage{Software Design Document}
+\tableofcontents
+\newpage
+
+\section*{Version Description}
+\addcontentsline{toc}{section}{Version Description}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule \textbf{Version} & \textbf{Description of What Was Added} & \textbf{Date Added}\\ \midrule
+1.0 (Snapshot 1) & Initial release. Added Introduction, System Architecture (workflow and component breakdown), User Interface, Glossary, and References. Established the base design: Ubuntu environment, ION, and basic CFDP transfers. & \snapA\\
+2.0 (Snapshot 2) & Added the GUI design: Node Picker and Main Window layouts (file explorer, contact list, transfer queue, status log), the main window wireframe, and the intended user workflow. & \snapB\\
+3.0 (Snapshot 3) & Added the backend design: Docker container for ION, Controller, BackendFacade, \texttt{rc\_generator}, \texttt{docker\_backend}, PyionAdapter, and \texttt{ion\_server.py}. Updated the workflow, component tables, and database (JSON storage) section. & \snapC\\
+4.0 (Snapshot 4) & Added the testbed and verification section (four Raspberry Pi nodes, transfer scenarios). Final review of all sections. & \snapD\\
+\bottomrule
+\end{tabularx}
+
+\section{Introduction}
+\subsection{Purpose of the Document}
+This document describes the design of Spacezilla, a graphical application that transfers files using CFDP over a Delay/Disruption Tolerant Network. It covers the architecture, components, user interface, and data storage.
+
+\subsection{Intended Audience}
+This document is for developers who extend or maintain Spacezilla, course instructors and project evaluators, JPL liaisons who review design decisions, and future capstone teams. Readers new to DTN or CFDP should start with the Glossary.
+
+\subsection{System Overview}
+Spacezilla is a desktop application similar in workflow to FTP clients such as FileZilla or WinSCP, but built for space communication, where links are intermittent and delays are long. Its main characteristics are:
+\begin{itemize}
+\item A GUI built with PySide6 (Qt for Python).
+\item CFDP operations performed through PyION, a Python binding for ION.
+\item One ION node per application instance, running in a Docker container, so ION does not need to be installed on the host.
+\item A central Controller that handles all communication between the GUI and the backend.
+\end{itemize}
+
+\section{System Architecture}
+\subsection{System Workflow}
+\begin{center}
+\begin{tikzpicture}[node distance=5mm,
+ box/.style={draw,rounded corners,align=center,minimum width=8.5cm,minimum height=8mm},
+ arr/.style={-{Stealth}}]
+\node[box] (a) {1. \texttt{main.py} starts the Controller};
+\node[box,below=of a] (b) {2. User enters node settings in the Node Picker};
+\node[box,below=of b] (c) {3. Backend generates \texttt{ionstart.rc}};
+\node[box,below=of c] (d) {4. Docker container starts ION and \texttt{ion\_server.py}};
+\node[box,below=of d] (e) {5. Adapter connects; Main Window unlocks};
+\node[box,below=of e] (f) {6. Files are queued and sent using CFDP};
+\node[box,below=of f] (g) {7. On exit, the container is stopped and removed};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[arr] (\x)--(\y);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Component Breakdown}
+Spacezilla is not a traditional web client and server system. The \emph{client side} is the desktop application on the host. The \emph{server side} is a local HTTP server inside the Docker container.
+
+\subsubsection{Client Side (Host Application)}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule \textbf{Component} & \textbf{Responsibility}\\ \midrule
+Frontend & Node Picker and Main Window. Sends user actions to the Controller as Qt signals.\\
+Controller & Manages the GUI, backend, and container lifecycles and passes messages between them.\\
+BackendFacade & Gives the Controller simple methods that hide Docker and HTTP details.\\
+rc\_generator & Builds \texttt{ionstart.rc} from the node settings and checks required fields.\\
+docker\_backend & Builds the image if needed, starts the container, mounts \texttt{ionstart.rc}, and assigns a host port.\\
+PyionAdapter & HTTP client that calls the container's endpoints and reports errors.\\
+TransferBackend & Manages the transfer queue on a background thread, using locks. One active transfer per node.\\
+Store & Loads and saves settings, contacts, themes, and template fields.\\
+\bottomrule
+\end{tabularx}
+
+\subsubsection{Server Side (Docker Container)}
+The container runs Ubuntu 24.04 with ION, PyION, and \texttt{ion\_server.py}, a Flask server that exposes CFDP operations through these endpoints:
+\begin{itemize}[noitemsep]
+\item \texttt{POST /connect}, \texttt{POST /disconnect}, \texttt{GET /connected}
+\item \texttt{POST /connect\_cfdp}, \texttt{POST /apply\_contact\_plan}
+\item \texttt{POST /send\_file}, \texttt{POST /wait\_for\_transaction\_end}
+\end{itemize}
+
+\subsection{Design Decisions}
+\begin{itemize}
+\item \textbf{Docker instead of a native ION install:} the same environment on every machine, at the cost of some startup time.
+\item \textbf{HTTP between host and container:} PyION must run where ION's shared memory is, and HTTP is simple to debug.
+\item \textbf{Facade pattern:} the transport can be replaced without changing the GUI or Controller.
+\end{itemize}
+
+\subsection{Testbed and Verification}
+Spacezilla is verified on a physical testbed of four Raspberry Pi 5 boards running Ubuntu 24.04 LTS, connected through a NetGear GS308 switch and a GL.iNet Slate 7 router.
+
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule \textbf{Hostname} & \textbf{IP Address} & \textbf{Role}\\ \midrule
+rpi503 & 192.168.1.3 & Earth non-gateway\\
+rpi504 & 192.168.1.4 & Earth gateway (ipn:4)\\
+rpi505 & 192.168.1.5 & Mars gateway (ipn:5)\\
+rpi506 & 192.168.1.6 & Mars non-gateway\\
+\bottomrule
+\end{tabularx}
+
+Transfers are tested in these scenarios: GUI to GUI on one network; through one intermediate node; through two intermediate nodes; across a separate VLAN; and to a GUI on a separate public network.
+
+\subsection{Constraints}
+The host needs Docker. ION's shared memory limits the size of files that can be sent, and ION addressing in this project uses IPv4 only.
+
+\section{User Interface}
+\subsection{How to Use the System}
+\begin{enumerate}
+\item Install and start Docker, then launch Spacezilla (\texttt{main.py}).
+\item In the Node Picker, enter the node number, Entity ID, BP endpoint, and peer address.
+\item Wait for the container to start. The Main Window opens when the node is ready.
+\item Add or select a contact as the destination.
+\item Choose a file in the file explorer and click \textbf{Send}.
+\item Watch the transfer queue (Queued, Running, Completed, Failed) and the status log. Use Pause, Resume, or Cancel as needed.
+\item Close the window to shut down the node.
+\end{enumerate}
+
+\subsection{Database Design and Explanation}
+Spacezilla does not use a relational database. It is a single-user desktop application with a small amount of data, so persistent data is kept in local JSON files managed by the Store module.
+
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule \textbf{File} & \textbf{Persistent?} & \textbf{Contents}\\ \midrule
+\texttt{settings.json} & Yes & User preferences, default node settings, application configuration\\
+\texttt{contacts.json} & Yes & For each peer: name, IP address, Entity ID, BP endpoint\\
+\texttt{ionstart.rc} & No & ION startup configuration, generated for each session\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Main Window Layout}
+The wireframe below shows the planned layout. It is a design sketch, not a screenshot.
+\begin{center}
+\begin{tikzpicture}[every node/.style={draw,rounded corners,align=center}]
+\node[minimum width=13cm,minimum height=8mm] at (0,0) {Toolbar: Send, Pause, Resume, Cancel, Settings};
+\node[minimum width=6.4cm,minimum height=3cm] at (-3.3,-2.2) {File Explorer\\(local files)};
+\node[minimum width=6.4cm,minimum height=3cm] at (3.3,-2.2) {Contact List\\(destinations)};
+\node[minimum width=13cm,minimum height=1.8cm] at (0,-4.9) {Transfer Queue (file, status, controls)};
+\node[minimum width=13cm,minimum height=1.2cm] at (0,-6.7) {Status / Logging Area};
+\end{tikzpicture}
+\end{center}
+\section{Glossary}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule \textbf{Term} & \textbf{Meaning}\\ \midrule
+API & Application Programming Interface\\
+BP & Bundle Protocol, the DTN protocol that carries data as bundles\\
+Bundle & The unit of data sent by the Bundle Protocol\\
+BPSec / BSP & Bundle Protocol Security / its predecessor, Bundle Security Protocol\\
+CCSDS & Consultative Committee for Space Data Systems\\
+CFDP & CCSDS File Delivery Protocol\\
+DB & Database\\
+DTN & Delay/Disruption Tolerant Networking\\
+FTP & File Transfer Protocol\\
+GUI / UI & Graphical User Interface / User Interface\\
+HTTP & Hypertext Transfer Protocol\\
+ION & Interplanetary Overlay Network, JPL's DTN implementation\\
+IP & Internet Protocol\\
+IPC & Inter-Process Communication\\
+JPL & Jet Propulsion Laboratory\\
+JSON & JavaScript Object Notation\\
+PyION & Python bindings for ION\\
+REST & Representational State Transfer\\
+SDD / SRS & Software Design Document / Software Requirements Specification\\
+\bottomrule
+\end{tabularx}
+\section{References}
+\begin{itemize}
+\item CSULA, \emph{CFDP Primer}. \url{https://docs.google.com/document/d/1-qQO7-bckqFJY9f6TjFUvzCOPbOpdX1l-IzOMxJQMTo/edit}
+\item ION Open Source Documentation. \url{https://ion-dtn.readthedocs.io/en/ion-open-source-4.1.4-a.2/}
+\item NASA, Delay/Disruption Tolerant Networking. \url{https://www.nasa.gov/communicating-with-missions/delay-disruption-tolerant-networking/}
+\item ION-DTN source code. \url{https://github.com/nasa-jpl/ION-DTN}
+\item PyION source code. \url{https://github.com/nasa-jpl/pyion}
+\end{itemize}
+\end{document}
